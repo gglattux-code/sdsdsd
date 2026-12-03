@@ -1,0 +1,123 @@
+name: Build ElectHUD CEF 150
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-electhud-cef.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-client:
+    name: Build Windows x86 CEF client
+    runs-on: windows-latest
+    steps:
+      - name: Checkout samp-cef
+        uses: actions/checkout@v4
+        with:
+          repository: ZOTTCE/samp-cef
+          ref: f14fe4fa7f0d036edf445ba02b4bddd4cccac377
+          path: samp-cef
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configure DirectX SDK
+        shell: pwsh
+        run: |
+          $dxExe = Join-Path $env:RUNNER_TEMP "DXSDK_Jun10.exe"
+          $dxExtract = Join-Path $env:RUNNER_TEMP "_DX2010_"
+          $dxTarget = Join-Path $env:RUNNER_TEMP "dxsdk"
+          Invoke-WebRequest "https://download.microsoft.com/download/a/e/7/ae743f1f-632b-4809-87a9-aa1bb3458e31/DXSDK_Jun10.exe" -OutFile $dxExe
+          & 7z x $dxExe "DXSDK/Lib/x86" "-o$dxExtract" -y
+          New-Item -ItemType Directory -Force -Path (Join-Path $dxTarget "Lib") | Out-Null
+          Copy-Item (Join-Path $dxExtract "DXSDK/Lib/x86") (Join-Path $dxTarget "Lib/x86") -Recurse -Force
+          "DX_SDK=$(Join-Path $dxTarget 'Lib/x86')" >> $env:GITHUB_ENV
+          "CEF_PATH=$(Join-Path $env:RUNNER_TEMP 'cef150')" >> $env:GITHUB_ENV
+
+      - name: Install Rust x86 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - name: Download pinned CEF 150 distribution
+        working-directory: samp-cef
+        shell: pwsh
+        run: node scripts/download-cef.mjs --output "$env:CEF_PATH"
+
+      - name: Build CEF client, renderer and loader
+        working-directory: samp-cef
+        shell: pwsh
+        run: cargo build --release --target i686-pc-windows-msvc -p cef-client -p cef-renderer -p cef-loader
+
+      - name: Package client and ElectHUD local assets
+        working-directory: samp-cef
+        shell: pwsh
+        run: |
+          node scripts/package-client.mjs --cef "$env:CEF_PATH" --output redist
+          New-Item -ItemType Directory -Force -Path "redist/cef/assets/ElectHUD", "redist/pawno/include" | Out-Null
+          Copy-Item "server/cef.inc" "redist/pawno/include/cef.inc" -Force
+          Copy-Item "../ElectHUD_Local_CEF/pawno/include/ElectHUD_CEF.inc" "redist/pawno/include/ElectHUD_CEF.inc" -Force
+          Copy-Item "../ElectHUD_Local_CEF/cef/assets/ElectHUD/*" "redist/cef/assets/ElectHUD/" -Recurse -Force
+          @'
+          ELECTHUD CEF 150 - CLIENT PACKAGE
+
+          1. Copy cef.asi to the GTA San Andreas folder beside gta_sa.exe.
+          2. Copy the complete cef folder to the same GTA folder. Do not remove runtime files.
+          3. Local HUD files are in cef/assets/ElectHUD/.
+          4. Copy pawno/include/cef.inc and ElectHUD_CEF.inc into your server pawno/include folder.
+          5. This archive is the Windows x86 GAME CLIENT package. The server plugin is supplied separately for Linux x86.
+          6. Supported SA-MP client versions: 0.3.7 R1, 0.3.7 R3 and supported DL revisions. 0.3.7 R2 is not supported.
+          '@ | Set-Content "redist/INSTALL_RU.txt" -Encoding UTF8
+          Compress-Archive -Path "redist/*" -DestinationPath "../ElectHUD_CEF150_CLIENT.zip" -Force
+
+      - name: Upload Windows client package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ElectHUD-CEF150-Windows-Client
+          path: ElectHUD_CEF150_CLIENT.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  build-linux-server:
+    name: Build Linux SA-MP server plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout samp-cef
+        uses: actions/checkout@v4
+        with:
+          repository: ZOTTCE/samp-cef
+          ref: f14fe4fa7f0d036edf445ba02b4bddd4cccac377
+          path: samp-cef
+
+      - name: Install build dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git g++-multilib
+
+      - name: Install Rust x86 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-unknown-linux-gnu
+
+      - name: Build Linux SA-MP CEF plugin
+        working-directory: samp-cef
+        run: |
+          cargo build --package cef-server --release --target i686-unknown-linux-gnu
+          strip -s target/i686-unknown-linux-gnu/release/libcef_server.so -o cef-samp.so
+          cp server/cef.inc cef.inc
+
+      - name: Upload Linux server plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: ElectHUD-CEF150-Linux-Server
+          path: |
+            samp-cef/cef-samp.so
+            samp-cef/cef.inc
+          if-no-files-found: error
+          retention-days: 14
