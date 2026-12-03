@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elect Roleplay HUD</title>
+<style>
+:root{color-scheme:dark;font-family:"Segoe UI",Arial,sans-serif;font-synthesis:none;text-rendering:geometricPrecision}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent!important}
+body{pointer-events:none;color:#f3f5f8}
+.hud{position:fixed;top:27px;right:30px;width:342px;padding:17px 18px 15px;border:1px solid rgba(255,255,255,.105);border-radius:17px;background:linear-gradient(145deg,rgba(17,22,30,.94),rgba(11,15,21,.91));box-shadow:0 16px 42px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.055);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:34px;height:34px;display:grid;place-items:center;flex:none;border:1px solid rgba(216,169,91,.48);border-radius:11px;color:#e4b66e;background:linear-gradient(145deg,rgba(216,169,91,.18),rgba(216,169,91,.045));font-size:12px;font-weight:800;letter-spacing:.04em}
+.brand-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.brand-text strong{font-size:12px;letter-spacing:.17em;font-weight:800;white-space:nowrap}
+.brand-text span{color:#8994a4;font-size:9px;letter-spacing:.18em}
+.server{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid rgba(255,255,255,.075);border-radius:9px;background:rgba(255,255,255,.035)}
+.server .dot{width:6px;height:6px;border-radius:50%;background:#65d69a;box-shadow:0 0 9px rgba(101,214,154,.55)}
+.server span{color:#cfd5dc;font-size:9px;font-weight:700;letter-spacing:.11em;white-space:nowrap}
+.line{height:1px;margin:15px 0 13px;background:linear-gradient(90deg,rgba(218,173,104,.55),rgba(255,255,255,.09) 62%,transparent)}
+.player{display:flex;align-items:center;gap:11px}
+.avatar{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:linear-gradient(145deg,#293443,#1b232e);border:1px solid rgba(255,255,255,.10);color:#e5b974;font-size:17px;font-weight:800;text-transform:uppercase}
+.player-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.player-info .label{color:#8d99a8;font-size:9px;letter-spacing:.16em;font-weight:700}
+.player-info .name{color:#f5f6f8;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-info .id{color:#8793a2;font-size:10px;letter-spacing:.04em}
+.role{padding:5px 8px;border-radius:7px;color:#d5b27a;border:1px solid rgba(213,178,122,.24);background:rgba(213,178,122,.08);font-size:8px;font-weight:800;letter-spacing:.14em}
+.stats{display:grid;gap:12px;margin-top:17px}
+.stat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.stat-head span:first-child{color:#aab3bf;font-size:9px;font-weight:800;letter-spacing:.13em}
+.stat-head strong{color:#edf0f4;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+.track{height:5px;width:100%;overflow:hidden;border-radius:9px;background:rgba(255,255,255,.09)}
+.fill{width:100%;height:100%;border-radius:9px;transition:width .25s ease}
+.fill.hp{background:linear-gradient(90deg,#bd8d4a,#e5bd79);box-shadow:0 0 10px rgba(223,177,104,.2)}
+.fill.armour{background:linear-gradient(90deg,#6586a9,#9fc2e8)}
+.bottom{display:flex;align-items:center;justify-content:space-between;margin-top:15px;padding-top:12px;border-top:1px solid rgba(255,255,255,.075)}
+.money-label{display:flex;flex-direction:column;gap:3px}
+.money-label span{color:#8994a3;font-size:8px;letter-spacing:.16em;font-weight:800}
+.money-label strong{color:#e7bd7d;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.foot{color:#667282;font-size:8px;font-weight:700;letter-spacing:.12em;text-align:right}
+@media(max-width:700px){.hud{top:14px;right:14px;transform:scale(.88);transform-origin:top right}}
+</style>
+</head>
+<body>
+<section class="hud" id="hud">
+<div class="top"><div class="brand"><div class="mark">ER</div><div class="brand-text"><strong>ELECT ROLEPLAY</strong><span>ROLEPLAY PROJECT</span></div></div><div class="server"><i class="dot"></i><span>SERVER 01</span></div></div>
+<div class="line"></div>
+<div class="player"><div class="avatar" id="avatar">E</div><div class="player-info"><span class="label">ИГРОК</span><strong class="name" id="nickname">Загрузка...</strong><span class="id">PLAYER ID · <b id="player-id">0</b></span></div><div class="role">CITIZEN</div></div>
+<div class="stats"><div><div class="stat-head"><span>ЗДОРОВЬЕ</span><strong id="hp-value">100%</strong></div><div class="track"><div class="fill hp" id="hp-bar"></div></div></div><div><div class="stat-head"><span>БРОНЯ</span><strong id="armour-value">0%</strong></div><div class="track"><div class="fill armour" id="armour-bar"></div></div></div></div>
+<div class="bottom"><div class="money-label"><span>ВАШ БАЛАНС</span><strong id="money">$0</strong></div><div class="foot">SAN ANDREAS<br>ROLEPLAY</div></div>
+</section>
+<script>
+(() => {
+ const byId=id=>document.getElementById(id);
+ const clamp=value=>Math.max(0,Math.min(100,Number(value)||0));
+ const moneyFormat=new Intl.NumberFormat('ru-RU');
+ function update(nickname,playerId,hp,armour,money){
+  const name=String(nickname??'Player'),health=clamp(hp),vest=clamp(armour);
+  byId('nickname').textContent=name;
+  byId('avatar').textContent=name.trim().charAt(0)||'E';
+  byId('player-id').textContent=String(Number(playerId)||0);
+  byId('hp-value').textContent=Math.round(health)+'%';
+  byId('armour-value').textContent=Math.round(vest)+'%';
+  byId('hp-bar').style.width=health+'%';
+  byId('armour-bar').style.width=vest+'%';
+  byId('money').textContent='$'+moneyFormat.format(Number(money)||0);
+ }
+ if(window.cef&&typeof window.cef.on==='function')window.cef.on('electhud:update',update);
+})();
+</script>
+</body>
+</html>
