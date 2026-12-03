@@ -14,6 +14,11 @@ jobs:
     name: Build Windows x86 CEF client
     runs-on: windows-latest
     steps:
+      - name: Checkout this HUD repository
+        uses: actions/checkout@v4
+        with:
+          path: project
+
       - name: Checkout samp-cef
         uses: actions/checkout@v4
         with:
@@ -61,14 +66,14 @@ jobs:
           node scripts/package-client.mjs --cef "$env:CEF_PATH" --output redist
           New-Item -ItemType Directory -Force -Path "redist/cef/assets/ElectHUD", "redist/pawno/include" | Out-Null
           Copy-Item "server/cef.inc" "redist/pawno/include/cef.inc" -Force
-          Copy-Item "../ElectHUD_Local_CEF/pawno/include/ElectHUD_CEF.inc" "redist/pawno/include/ElectHUD_CEF.inc" -Force
-          Copy-Item "../ElectHUD_Local_CEF/cef/assets/ElectHUD/*" "redist/cef/assets/ElectHUD/" -Recurse -Force
+          Copy-Item "../project/ElectHUD_Local_CEF/pawno/include/ElectHUD_CEF.inc" "redist/pawno/include/ElectHUD_CEF.inc" -Force
+          Copy-Item "../project/docs/ElectHUD/index.html" "redist/cef/assets/ElectHUD/index.html" -Force
           @'
           ELECTHUD CEF 150 - CLIENT PACKAGE
 
           1. Copy cef.asi to the GTA San Andreas folder beside gta_sa.exe.
           2. Copy the complete cef folder to the same GTA folder. Do not remove runtime files.
-          3. Local HUD files are in cef/assets/ElectHUD/.
+          3. Local HUD page: cef/assets/ElectHUD/index.html.
           4. Copy pawno/include/cef.inc and ElectHUD_CEF.inc into your server pawno/include folder.
           5. This archive is the Windows x86 GAME CLIENT package. The server plugin is supplied separately for Linux x86.
           6. Supported SA-MP client versions: 0.3.7 R1, 0.3.7 R3 and supported DL revisions. 0.3.7 R2 is not supported.
@@ -119,5 +124,75 @@ jobs:
           path: |
             samp-cef/cef-samp.so
             samp-cef/cef.inc
+          if-no-files-found: error
+          retention-days: 14
+
+  bundle:
+    name: Assemble complete ElectHUD CEF archive
+    runs-on: ubuntu-latest
+    needs:
+      - build-client
+      - build-linux-server
+    steps:
+      - name: Download Windows client
+        uses: actions/download-artifact@v4
+        with:
+          name: ElectHUD-CEF150-Windows-Client
+          path: temp/client
+
+      - name: Download Linux server plugin
+        uses: actions/download-artifact@v4
+        with:
+          name: ElectHUD-CEF150-Linux-Server
+          path: temp/server
+
+      - name: Assemble final ZIP
+        run: |
+          mkdir -p ElectHUD_CEF150/GTA_SA ElectHUD_CEF150/Server_Linux/plugins ElectHUD_CEF150/Pawno/include
+          unzip -q temp/client/ElectHUD_CEF150_CLIENT.zip -d ElectHUD_CEF150/GTA_SA
+          cp temp/server/samp-cef/cef-samp.so ElectHUD_CEF150/Server_Linux/plugins/
+          cp temp/server/samp-cef/cef.inc ElectHUD_CEF150/Pawno/include/
+          cat > ElectHUD_CEF150/INSTALL_RU.txt <<'EOF'
+          ELECTHUD CEF 150 - ПОЛНЫЙ КОМПЛЕКТ
+
+          GTA / КЛИЕНТ:
+          Скопируйте содержимое GTA_SA в корневую папку игры рядом с gta_sa.exe.
+          Папку cef копируйте полностью, не удаляйте runtime-файлы.
+          HUD находится в cef/assets/ElectHUD/index.html.
+
+          PAWNO:
+          Скопируйте Pawno/include/cef.inc и GTA_SA/pawno/include/ElectHUD_CEF.inc
+          в папку pawno/include вашего сервера.
+
+          GAMEMODE:
+          После #include <a_samp> подключите #include <ElectHUD_CEF>.
+          В существующие OnPlayerConnect, OnPlayerSpawn и OnPlayerDisconnect
+          добавьте ElectHUD_OnPlayerConnect(playerid),
+          ElectHUD_OnPlayerSpawn(playerid) и
+          ElectHUD_OnPlayerDisconnect(playerid).
+          Реализуйте OnCefInitialize(player_id, success) и
+          OnCefBrowserCreated(player_id, browser_id, status_code), передавая
+          параметры в ElectHUD_OnCefInitialize и ElectHUD_OnCefBrowserCreated.
+          Не создавайте дублирующие callbacks.
+
+          SERVER LINUX:
+          Файл Server_Linux/plugins/cef-samp.so предназначен для 32-битного
+          Linux SA-MP сервера. Положите его в папку plugins и добавьте
+          cef-samp.so в список plugins server.cfg.
+          Для Windows SA-MP сервера этот архив не содержит server.dll.
+
+          СОВМЕСТИМОСТЬ:
+          CEF client: Windows x86, CEF 150.
+          Поддерживаются SA-MP 0.3.7 R1 и R3; SA-MP 0.3.7 R2 не поддерживается.
+          Все игроки должны установить клиентскую папку CEF и файлы HUD.
+          Не смешивайте файлы с CEF 1.4.1.
+          EOF
+          cd ElectHUD_CEF150
+          zip -qr ../ElectHUD_CEF150_FULL.zip .
+      - name: Upload complete archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ElectHUD-CEF150-Full-Package
+          path: ElectHUD_CEF150_FULL.zip
           if-no-files-found: error
           retention-days: 14
