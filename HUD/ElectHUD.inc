@@ -62,7 +62,7 @@ stock PlayerText:ElectHUD_CreateBox(playerid, Float:x, Float:y, Float:width, Flo
     new PlayerText:td = CreatePlayerTextDraw(playerid, x, y, " ");
     PlayerTextDrawFont(playerid, td, 1);
     PlayerTextDrawLetterSize(playerid, td, 0.0, height);
-    PlayerTextDrawTextSize(playerid, td, width, 0.0);
+    PlayerTextDrawTextSize(playerid, td, x + width - 5.0, 0.0);
     PlayerTextDrawUseBox(playerid, td, 1);
     PlayerTextDrawBoxColor(playerid, td, color);
     PlayerTextDrawColor(playerid, td, 0xFFFFFFFF);
@@ -149,8 +149,8 @@ stock ElectHUD_Update(playerid)
     healthWidth = 88.0 * (health / 100.0);
     armorWidth = 88.0 * (armor / 100.0);
 
-    PlayerTextDrawTextSize(playerid, gElectHudTD[playerid][EH_HP_FILL], healthWidth, 0.0);
-    PlayerTextDrawTextSize(playerid, gElectHudTD[playerid][EH_ARMOR_FILL], armorWidth, 0.0);
+    PlayerTextDrawTextSize(playerid, gElectHudTD[playerid][EH_HP_FILL], 510.0 + healthWidth - 5.0, 0.0);
+    PlayerTextDrawTextSize(playerid, gElectHudTD[playerid][EH_ARMOR_FILL], 510.0 + armorWidth - 5.0, 0.0);
 
     if (healthPercent > 60) healthColor = EH_COLOR_HEALTH;
     else if (healthPercent > 30) healthColor = 0xE7B85CFF;
